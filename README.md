@@ -84,6 +84,20 @@ Ein Physik-Puzzle: Bring deine Frachtkapsel nur mit Winkel, Kraft und Schwerkraf
 
 ---
 
+### 🛡️ Grid Defense
+
+Ein Tower-Defense-Spiel im Neon-Look: Verteidige deinen Datenkern gegen zehn Wellen feindlicher Drohnen.
+
+**Features:**
+- Drei Turmtypen (Pulsar, Nova, Frost) mit je drei Upgrade-Stufen
+- Fünf Gegnertypen inklusive gepanzerter Panzer und einem Boss in der letzten Welle
+- Wellen-Vorschau, Verkaufen von Türmen und doppeltes Tempo
+- Steuerung per Maus oder Tastatur (Pfeiltasten, 1–3, Enter, Leertaste)
+
+▶️ **[Jetzt spielen](https://itstud-io.github.io/games/grid-defense.html)**
+
+---
+
 ## Technologie
 
 - **Pure HTML/CSS/JavaScript** — keine externen Abhängigkeiten
@@ -202,6 +216,20 @@ A physics puzzle: deliver your cargo capsule to the space station using nothing 
 - Keyboard (← → angle, ↑ ↓ power, Space launch) or mouse controls
 
 ▶️ **[Play now](https://itstud-io.github.io/games/orbit-courier.html)**
+
+---
+
+### 🛡️ Grid Defense
+
+A neon tower defense game: protect your data core against ten waves of hostile drones.
+
+**Features:**
+- Three tower types (Pulsar, Nova, Frost) with three upgrade levels each
+- Five enemy types including armored tanks and a boss in the final wave
+- Wave preview, selling towers and double speed
+- Mouse or keyboard controls (arrow keys, 1–3, Enter, Space)
+
+▶️ **[Play now](https://itstud-io.github.io/games/grid-defense.html)**
 
 ---
 
