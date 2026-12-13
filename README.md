@@ -56,6 +56,20 @@ Ein 3D-Ego-Shooter im Retro-Stil durch ein von Wächter-Drohnen überranntes Lab
 
 ---
 
+### 🏁 Dust Runner
+
+Ein Gleiter-Rennspiel durch Wüste, Canyons und Kristallfelder.
+
+**Features:**
+- Pseudo-3D-Strecke mit Kurven, Hügeln und Sonnenuntergang
+- Drei Runden gegen fünf Gegner mit Positionsanzeige und Rundenzeiten
+- Zeitlich begrenzter Turbo mit Effekten
+- Tastatursteuerung (↑ beschleunigen, ↓ bremsen, ← → lenken, Leertaste Turbo)
+
+▶️ **[Jetzt spielen](https://itstud-io.github.io/games/dust-runner.html)**
+
+---
+
 ## Technologie
 
 - **Pure HTML/CSS/JavaScript** — keine externen Abhängigkeiten
@@ -146,6 +160,20 @@ A retro-style 3D first-person shooter through a maze overrun by sentinel drones.
 - Keyboard controls (↑ ↓ move, ← → turn, Space shoot, A/D strafe)
 
 ▶️ **[Play now](https://itstud-io.github.io/games/maze-breach.html)**
+
+---
+
+### 🏁 Dust Runner
+
+A hover-glider racing game through deserts, canyons and crystal fields.
+
+**Features:**
+- Pseudo-3D track with curves, hills and a sunset sky
+- Three laps against five opponents with position display and lap times
+- Time-limited turbo boost with effects
+- Keyboard controls (↑ accelerate, ↓ brake, ← → steer, Space turbo)
+
+▶️ **[Play now](https://itstud-io.github.io/games/dust-runner.html)**
 
 ---
 
