@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Duel Arena — it-stud.io</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --primary: #00d4aa; --orange: #f59e0b; --text: #e2e8f0; --muted: #94a3b8; --border: #2d3748; --card: #111827; }
+  html, body { height: 100%; background: #04060c; overflow: hidden; }
+  body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color: var(--text); display: flex; align-items: center; justify-content: center; user-select: none; }
+  #wrap { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; background: #000; overflow: hidden; container-type: size; }
+  #view { width: 100%; height: 100%; display: block; }
+  #overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 2.4cqh; padding: 20px;
+    background: radial-gradient(ellipse at center, rgba(6,10,22,.6), rgba(3,5,11,.92));
+  }
+  #overlay.hidden { display: none; }
+  h1 { font-size: 6.4cqw; font-weight: 900; letter-spacing: -.15cqw; line-height: 1; }
+  h1 .a { color: var(--primary); text-shadow: 0 0 3cqw rgba(0,212,170,.55); }
+  h1 .b { color: var(--orange); text-shadow: 0 0 3cqw rgba(245,158,11,.55); }
+  .sub { color: var(--muted); font-size: 1.25cqw; max-width: 50cqw; line-height: 1.5; }
+  .modes { display: flex; gap: 1.6cqw; }
+  .mode {
+    font-family: inherit; color: var(--text); cursor: pointer; width: 21cqw; padding: 1.6cqw 1.4cqw; text-align: left;
+    background: rgba(17,24,39,.85); border: 1px solid var(--border); border-radius: 1cqw; transition: border-color .12s, box-shadow .12s, transform .12s;
+  }
+  .mode b { display: block; font-size: 1.7cqw; margin-bottom: .5cqw; }
+  .mode span { font-size: 1cqw; color: var(--muted); line-height: 1.45; display: block; }
+  .mode.sel { border-color: var(--primary); box-shadow: 0 0 2cqw rgba(0,212,170,.3); transform: translateY(-.3cqw); }
+  .ctrl { display: flex; gap: 4cqw; font-size: 1.05cqw; color: var(--muted); text-align: left; }
+  .ctrl h3 { font-size: 1.1cqw; margin-bottom: .6cqw; letter-spacing: .2cqw; }
+  .ctrl div div { margin: .35cqw 0; }
+  .p1 { color: var(--primary); } .p2 { color: var(--orange); }
+  .pups { display: flex; gap: 1.6cqw; font-size: 1cqw; color: var(--muted); }
+  .pups i { font-style: normal; font-weight: 800; display: inline-block; width: 1.7cqw; height: 1.7cqw; line-height: 1.7cqw; border-radius: 50%; text-align: center; color: #05080f; margin-right: .4cqw; }
+  .hint { font-size: 1.3cqw; animation: blink 1.6s ease-in-out infinite; }
+  .stats { display: flex; gap: 1cqw; }
+  .box { background: rgba(17,24,39,.8); border: 1px solid var(--border); border-radius: .7cqw; padding: .6cqw 1.4cqw; font-size: .9cqw; color: var(--muted); letter-spacing: .15cqw; font-weight: 600; }
+  .box b { display: block; font-size: 2.2cqw; color: var(--text); letter-spacing: 0; }
+  kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; border-radius: 4px; background: #0b1220; border: 1px solid var(--border); border-bottom-width: 2px; color: var(--text); font-family: inherit; font-weight: 700; text-align: center; font-size: .9em; }
+  @keyframes blink { 50% { opacity: .45; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="view"></canvas>
+  <div id="overlay"></div>
+</div>
+<script>
+'use strict';
+// =====================================================================
+//  Duel Arena — two neon ships, one keyboard
+// =====================================================================
+const WW = 1600, WH = 900;
+const AR = { x0: 20, y0: 70, x1: 1580, y1: 880 };
+const CX = (AR.x0 + AR.x1) / 2, CY = (AR.y0 + AR.y1) / 2;
+const SHIP_R = 17, BUL_R = 4, BUL_SPEED = 720, BUL_LIFE = 2.4;
+const TURN = 4.2, THRUST = 560, DRAG = 1.6, MAX_V = 380;
+const WIN_SCORE = 5, STEP = 1 / 120;
+const TAU = Math.PI * 2;
+const cv = document.getElementById('view'), ctx = cv.getContext('2d');
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const angDiff = (a, b) => ((b - a + Math.PI * 3) % TAU) - Math.PI;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// ---------------- arenas (point-symmetric, so both sides are fair) ----------------
+function sym(center, half) {
+  const out = center.slice();
+  for (const [x, y, w, h] of half) { out.push([x, y, w, h]); out.push([2 * CX - x - w, 2 * CY - y - h, w, h]); }
+  return out.map(([x, y, w, h]) => ({ x, y, w, h }));
+}
+const ARENAS = [
+  { name: 'Kreuzung', rects: sym([[770, 415, 60, 120]], [[440, 190, 60, 210], [610, 680, 220, 44]]) },
+  { name: 'Säulenhalle', rects: sym([[765, 440, 70, 70]], [[420, 200, 70, 70], [420, 680, 70, 70], [640, 330, 70, 70]]) },
+  { name: 'Korridore', rects: sym([], [[340, 150, 40, 290], [600, 600, 400, 40]]) },
+];
+let arena = ARENAS[0];
+
+// ---------------- power-ups ----------------
+const PUPS = {
+  shield: { label: 'S', name: 'Schild', color: '#60a5fa', desc: 'blockt einen Treffer' },
+  triple: { label: '3', name: 'Dreifach', color: '#a78bfa', desc: 'Fächerschuss' },
+  rapid: { label: 'R', name: 'Dauerfeuer', color: '#fde047', desc: 'doppelte Feuerrate' },
+  bounce: { label: 'B', name: 'Abpraller', color: '#f472b6', desc: 'Schüsse prallen 4× ab' },
+};
+const PUP_TIME = 10;
+
+// ---------------- audio ----------------
+let AC = null, master = null, noiseBuf = null;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.4; master.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (const s of ships) {
+      const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+      src.buffer = noiseBuf; src.loop = true; f.type = 'bandpass'; f.frequency.value = s.id ? 420 : 520; f.Q.value = 0.8;
+      g.gain.value = 0; src.connect(f).connect(g).connect(master); src.start();
+      s.snd = g;
+    }
+  } catch (e) { AC = null; }
+}
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, vol, f0, f1) {
+  if (!AC) return;
+  const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+const sfx = {
+  shoot(id) { tone('square', id ? 760 : 900, id ? 300 : 360, 0.09, 0.05); },
+  bounce() { tone('triangle', 1500, 1100, 0.05, 0.03); },
+  boom() { noise(0.9, 0.35, 2400, 60); tone('sawtooth', 160, 30, 0.7, 0.15); },
+  shieldHit() { tone('sine', 1200, 300, 0.3, 0.12); noise(0.2, 0.1, 4000, 800); },
+  pickup() { [660, 880, 1320].forEach((f, i) => tone('triangle', f, f, 0.1, 0.1, i * 0.05)); },
+  spawn() { tone('sine', 300, 900, 0.25, 0.05); },
+  beep(hi) { tone('square', hi ? 1040 : 520, hi ? 1040 : 520, hi ? 0.3 : 0.12, 0.07); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.35, 0.13, i * 0.11)); },
+};
+
+// ---------------- state ----------------
+const COLORS = [{ main: '#00d4aa', rgb: '0,212,170', light: '#99f6e4' }, { main: '#f59e0b', rgb: '245,158,11', light: '#fde68a' }];
+const ships = [0, 1].map(id => ({ id, col: COLORS[id], score: 0 }));
+let mode = 'pvp';          // pvp | cpu
+let state = 'menu';        // menu | intro | play | roundEnd | over | pause
+let pausedFrom = null;
+let bullets = [], particles = [], pups = [], round = 0, timer = 0, pupTimer = 0, banner = null, shake = 0, T = 0;
+let menuSel = 0, lastWinner = -1;
+const keys = new Set();
+
+function names() { return mode === 'cpu' ? ['DU', 'CPU'] : ['TEAL', 'ORANGE']; }
+function resetShip(s) {
+  Object.assign(s, {
+    x: s.id ? AR.x1 - 130 : AR.x0 + 130, y: CY, vx: 0, vy: 0, a: s.id ? Math.PI : 0,
+    alive: true, cd: 0.3, shield: false, pw: { triple: 0, rapid: 0, bounce: 0 }, inv: 1.2, thrust: false, trail: [],
+    ai: { path: 0, err: 0, stuck: 0, wiggle: 0 },
+  });
+}
+function startMatch(m) {
+  mode = m; initAudio();
+  ships.forEach(s => s.score = 0);
+  round = 0; lastWinner = -1;
+  hideOverlay();
+  nextRound();
+}
+function nextRound() {
+  round++;
+  arena = ARENAS[(round - 1) % ARENAS.length];
+  buildBackground(); buildNav();
+  ships.forEach(resetShip);
+  bullets = []; pups = []; pupTimer = rnd(4, 6);
+  state = 'intro'; timer = 1.8;
+  banner = { big: `RUNDE ${round}`, small: arena.name, t: 1.8 };
+  sfx.spawn();
+}
+
+// ---------------- geometry helpers ----------------
+function inRect(x, y, r, pad = 0) { return x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad; }
+function blocked(x, y, pad = 0) {
+  if (x < AR.x0 + pad || x > AR.x1 - pad || y < AR.y0 + pad || y > AR.y1 - pad) return true;
+  for (const r of arena.rects) if (inRect(x, y, r, pad)) return true;
+  return false;
+}
+function segClear(x1, y1, x2, y2, pad = 0) {
+  const d = Math.hypot(x2 - x1, y2 - y1), n = Math.ceil(d / 10);
+  for (let i = 1; i <= n; i++) { const p = i / n; if (blocked(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p, pad)) return false; }
+  return true;
+}
+function collideCircle(o, r) {
+  // arena walls
+  if (o.x < AR.x0 + r) { o.x = AR.x0 + r; o.vx = Math.abs(o.vx) * 0.45; }
+  if (o.x > AR.x1 - r) { o.x = AR.x1 - r; o.vx = -Math.abs(o.vx) * 0.45; }
+  if (o.y < AR.y0 + r) { o.y = AR.y0 + r; o.vy = Math.abs(o.vy) * 0.45; }
+  if (o.y > AR.y1 - r) { o.y = AR.y1 - r; o.vy = -Math.abs(o.vy) * 0.45; }
+  for (const b of arena.rects) {
+    const px = clamp(o.x, b.x, b.x + b.w), py = clamp(o.y, b.y, b.y + b.h);
+    const dx = o.x - px, dy = o.y - py, d = Math.hypot(dx, dy);
+    if (d < r && d > 0.0001) {
+      const nx = dx / d, ny = dy / d;
+      o.x = px + nx * r; o.y = py + ny * r;
+      const vn = o.vx * nx + o.vy * ny;
+      if (vn < 0) { o.vx -= 1.45 * vn * nx; o.vy -= 1.45 * vn * ny; }
+    } else if (d <= 0.0001) { o.x -= o.vx * STEP * 2; o.y -= o.vy * STEP * 2; o.vx *= -0.4; o.vy *= -0.4; }
+  }
+}
+
+// ---------------- CPU navigation (BFS distance field towards a goal) ----------------
+const NC = 40, NCOLS = Math.ceil(WW / NC), NROWS = Math.ceil(WH / NC);
+let navFree = null;
+function buildNav() {
+  navFree = new Uint8Array(NCOLS * NROWS);
+  for (let r = 0; r < NROWS; r++) for (let c = 0; c < NCOLS; c++)
+    navFree[r * NCOLS + c] = blocked(c * NC + NC / 2, r * NC + NC / 2, SHIP_R + 8) ? 0 : 1;
+}
+function flowTo(gx, gy) {
+  const dist = new Int16Array(NCOLS * NROWS).fill(-1), q = [];
+  const gc = clamp(Math.floor(gx / NC), 0, NCOLS - 1), gr = clamp(Math.floor(gy / NC), 0, NROWS - 1);
+  dist[gr * NCOLS + gc] = 0; q.push(gr * NCOLS + gc);
+  for (let i = 0; i < q.length; i++) {
+    const k = q[i], c = k % NCOLS, r = (k / NCOLS) | 0;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= NCOLS || nr >= NROWS) continue;
+      const nk = nr * NCOLS + nc;
+      if (dist[nk] >= 0 || !navFree[nk]) continue;
+      dist[nk] = dist[k] + 1; q.push(nk);
+    }
+  }
+  return dist;
+}
+function nextWaypoint(s, dist) {
+  // follow the flow field a few cells ahead, as far as there is a clear line
+  let c = Math.floor(s.x / NC), r = Math.floor(s.y / NC), best = null;
+  for (let step = 0; step < 6; step++) {
+    const k = r * NCOLS + c; let nk = -1, nd = dist[k] >= 0 ? dist[k] : 9999;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= NCOLS || nr >= NROWS) continue;
+      const d = dist[nr * NCOLS + nc];
+      if (d >= 0 && d < nd) { nd = d; nk = nr * NCOLS + nc; }
+    }
+    if (nk < 0) break;
+    c = nk % NCOLS; r = (nk / NCOLS) | 0;
+    const wx = c * NC + NC / 2, wy = r * NC + NC / 2;
+    if (step > 0 && !segClear(s.x, s.y, wx, wy, SHIP_R - 4)) break;
+    best = [wx, wy];
+  }
+  return best;
+}
+function cpuControl(s, foe, dt) {
+  const ai = s.ai, ctl = { left: false, right: false, thrust: false, fire: false };
+  const dx = foe.x - s.x, dy = foe.y - s.y, d = Math.hypot(dx, dy);
+  const los = foe.alive && segClear(s.x, s.y, foe.x, foe.y, BUL_R + 1);
+  let want = null, wantThrust = false;
+  ai.seen = los ? (ai.seen || 0) + dt : 0;
+  ai.shotCd = Math.max(0, (ai.shotCd || 0) - dt);
+  if (los) {
+    // lead the target (imperfectly), react only after a short moment of sight
+    const t = d / BUL_SPEED;
+    const tx = foe.x + foe.vx * t * 0.7, ty = foe.y + foe.vy * t * 0.7;
+    if (ai.errT === undefined || ai.errT <= 0) { ai.err = rnd(-0.11, 0.11); ai.errT = 0.5; }
+    ai.errT -= dt;
+    want = Math.atan2(ty - s.y, tx - s.x) + ai.err;
+    const diff = Math.abs(angDiff(s.a, want));
+    if (ai.seen > 0.35 && ai.shotCd <= 0 && diff < 0.1 && segClear(s.x, s.y, tx, ty, BUL_R + 1)) { ctl.fire = true; ai.shotCd = 0.5; }
+    // keep a medium distance, strafe a little
+    wantThrust = d > 430 && diff < 0.5;
+  }
+  // power-up nearby and reachable?
+  let goal = null;
+  for (const p of pups) {
+    const pd = Math.hypot(p.x - s.x, p.y - s.y);
+    if (pd < 360 && (!goal || pd < goal.d)) goal = { x: p.x, y: p.y, d: pd };
+  }
+  if (!los || goal) {
+    ai.path -= dt;
+    if (ai.path <= 0 || !ai.dist) { const g = goal || foe; ai.dist = flowTo(g.x, g.y); ai.path = 0.25; }
+    const wp = nextWaypoint(s, ai.dist);
+    if (wp) {
+      const navA = Math.atan2(wp[1] - s.y, wp[0] - s.x);
+      if (!los || goal) want = navA;
+      wantThrust = Math.abs(angDiff(s.a, navA)) < 0.55;
+    }
+  }
+  // dodge incoming bullets
+  for (const b of bullets) {
+    if (b.owner === s.id && !b.bounced) continue;
+    const rx = s.x - b.x, ry = s.y - b.y, along = (rx * b.vx + ry * b.vy) / BUL_SPEED;
+    if (along < 0 || along > 220) continue;
+    const perp = Math.abs(rx * b.vy - ry * b.vx) / BUL_SPEED;
+    if (perp < SHIP_R + 10) { wantThrust = true; if (want === null) want = Math.atan2(b.vx, -b.vy); break; }
+  }
+  // unstick: thrusting but barely moving
+  const sp = Math.hypot(s.vx, s.vy);
+  ai.stuck = wantThrust && sp < 40 ? ai.stuck + dt : 0;
+  if (ai.stuck > 0.8) { ai.wiggle = 0.6; ai.stuck = 0; ai.wiggleDir = Math.random() < 0.5 ? -1 : 1; }
+  if (ai.wiggle > 0) { ai.wiggle -= dt; ctl.thrust = true; if (ai.wiggleDir < 0) ctl.left = true; else ctl.right = true; return ctl; }
+  if (want !== null) {
+    const diff = angDiff(s.a, want);
+    if (diff > 0.03) ctl.right = true; else if (diff < -0.03) ctl.left = true;
+  }
+  ctl.thrust = wantThrust;
+  return ctl;
+}
+
+// ---------------- simulation ----------------
+function controls(s) {
+  if (s.id === 1 && mode === 'cpu') return cpuControl(s, ships[0], STEP);
+  if (s.id === 0) return { left: keys.has('KeyA'), right: keys.has('KeyD'), thrust: keys.has('KeyW'), fire: keys.has('KeyS') || keys.has('Space') };
+  return { left: keys.has('ArrowLeft'), right: keys.has('ArrowRight'), thrust: keys.has('ArrowUp'), fire: keys.has('ArrowDown') || keys.has('Enter') || keys.has('NumpadEnter') };
+}
+let ctlOverride = null;   // test hook: function(ship) -> controls
+function fire(s) {
+  const live = bullets.filter(b => b.owner === s.id).length;
+  if (live >= (s.pw.triple > 0 ? 9 : 5)) return;
+  s.cd = s.pw.rapid > 0 ? 0.15 : 0.32;
+  const spreads = s.pw.triple > 0 ? [-0.2, 0, 0.2] : [0];
+  for (const off of spreads) {
+    const a = s.a + off;
+    bullets.push({
+      x: s.x + Math.cos(a) * 10, y: s.y + Math.sin(a) * 10, vx: Math.cos(a) * BUL_SPEED + s.vx * 0.3, vy: Math.sin(a) * BUL_SPEED + s.vy * 0.3,
+      owner: s.id, life: BUL_LIFE, bounces: s.pw.bounce > 0 ? 4 : 1, bounced: false, col: s.col,
+    });
+  }
+  // recoil
+  s.vx -= Math.cos(s.a) * 25; s.vy -= Math.sin(s.a) * 25;
+  sfx.shoot(s.id);
+}
+function update(dt) {
+  T += dt;
+  if (state === 'intro') {
+    timer -= dt;
+    if (timer <= 0) { state = 'play'; banner = { big: 'LOS!', small: '', t: 0.6 }; sfx.beep(true); }
+    return;
+  }
+  if (state !== 'play' && state !== 'roundEnd') return;
+  // ships
+  for (const s of ships) {
+    if (!s.alive) continue;
+    const c = ctlOverride ? ctlOverride(s) : controls(s);
+    if (state === 'roundEnd') { c.fire = false; }
+    if (c.left) s.a -= TURN * dt;
+    if (c.right) s.a += TURN * dt;
+    s.thrust = c.thrust;
+    if (c.thrust) { s.vx += Math.cos(s.a) * THRUST * dt; s.vy += Math.sin(s.a) * THRUST * dt; }
+    s.vx *= 1 - DRAG * dt * 0.5; s.vy *= 1 - DRAG * dt * 0.5;
+    const sp = Math.hypot(s.vx, s.vy);
+    if (sp > MAX_V) { s.vx *= MAX_V / sp; s.vy *= MAX_V / sp; }
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    collideCircle(s, SHIP_R);
+    s.cd -= dt; s.inv = Math.max(0, s.inv - dt);
+    for (const k in s.pw) s.pw[k] = Math.max(0, s.pw[k] - dt);
+    if (c.fire && s.cd <= 0) fire(s);
+    if (c.thrust && Math.random() < 0.7) {
+      const a = s.a + Math.PI + rnd(-0.3, 0.3);
+      particles.push({ x: s.x - Math.cos(s.a) * 14, y: s.y - Math.sin(s.a) * 14, vx: Math.cos(a) * rnd(120, 220) + s.vx * 0.5, vy: Math.sin(a) * rnd(120, 220) + s.vy * 0.5, life: rnd(0.15, 0.3), max: 0.3, col: s.col.light, size: rnd(1.5, 3) });
+    }
+  }
+  // ship vs ship
+  const [A, B] = ships;
+  if (A.alive && B.alive) {
+    const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+    if (d < SHIP_R * 2 && d > 0.01) {
+      const nx = dx / d, ny = dy / d, push = (SHIP_R * 2 - d) / 2;
+      A.x -= nx * push; A.y -= ny * push; B.x += nx * push; B.y += ny * push;
+      const rv = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny;
+      if (rv < 0) { A.vx += rv * nx; A.vy += rv * ny; B.vx -= rv * nx; B.vy -= rv * ny; }
+    }
+  }
+  // bullets
+  for (const b of bullets) {
+    b.life -= dt;
+    const px = b.x, py = b.y;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    let hitWall = false;
+    if (b.x < AR.x0 + BUL_R || b.x > AR.x1 - BUL_R) { b.vx = -b.vx; b.x = px; hitWall = true; }
+    if (b.y < AR.y0 + BUL_R || b.y > AR.y1 - BUL_R) { b.vy = -b.vy; b.y = py; hitWall = true; }
+    if (!hitWall) for (const r of arena.rects) {
+      if (!inRect(b.x, b.y, r, BUL_R)) continue;
+      const wasX = px > r.x - BUL_R && px < r.x + r.w + BUL_R, wasY = py > r.y - BUL_R && py < r.y + r.h + BUL_R;
+      if (!wasX) b.vx = -b.vx;
+      if (!wasY) b.vy = -b.vy;
+      if (wasX && wasY) { b.vx = -b.vx; b.vy = -b.vy; }
+      b.x = px; b.y = py; hitWall = true; break;
+    }
+    if (hitWall) {
+      b.bounces--; b.bounced = true;
+      spark(b.x, b.y, b.col.light, 5);
+      if (b.bounces < 0) { b.dead = true; continue; }
+      sfx.bounce();
+    }
+    if (b.life <= 0) { b.dead = true; continue; }
+    for (const s of ships) {
+      if (!s.alive || (s.id === b.owner && !b.bounced)) continue;
+      if ((s.x - b.x) ** 2 + (s.y - b.y) ** 2 > (SHIP_R + BUL_R) ** 2) continue;
+      b.dead = true;
+      if (s.inv > 0) { spark(b.x, b.y, '#ffffff', 6); break; }
+      if (s.shield) { s.shield = false; s.inv = 0.4; spark(b.x, b.y, PUPS.shield.color, 22); sfx.shieldHit(); break; }
+      kill(s, b.owner);
+      break;
+    }
+  }
+  bullets = bullets.filter(b => !b.dead);
+  // power-ups
+  if (state === 'play') {
+    pupTimer -= dt;
+    if (pupTimer <= 0 && pups.length < 2) { spawnPup(); pupTimer = rnd(6, 9); }
+  }
+  for (const p of pups) {
+    for (const s of ships) {
+      if (!s.alive || p.taken) continue;
+      if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (SHIP_R + 20) ** 2) {
+        p.taken = true;
+        if (p.type === 'shield') s.shield = true; else s.pw[p.type] = PUP_TIME;
+        spark(p.x, p.y, PUPS[p.type].color, 20);
+        banner = { big: PUPS[p.type].name.toUpperCase(), small: `${names()[s.id]} – ${PUPS[p.type].desc}`, t: 1.1, col: PUPS[p.type].color, minor: true };
+        sfx.pickup();
+      }
+    }
+  }
+  pups = pups.filter(p => !p.taken);
+  // round end handling
+  if (state === 'roundEnd') {
+    timer -= dt;
+    if (timer <= 0) {
+      if (ships.some(s => s.score >= WIN_SCORE)) matchOver();
+      else nextRound();
+    }
+  }
+}
+function spawnPup() {
+  const types = Object.keys(PUPS);
+  for (let tries = 0; tries < 60; tries++) {
+    const x = rnd(AR.x0 + 80, AR.x1 - 80), y = rnd(AR.y0 + 60, AR.y1 - 60);
+    if (blocked(x, y, 40)) continue;
+    if (ships.some(s => Math.hypot(s.x - x, s.y - y) < 160)) continue;
+    if (pups.some(p => Math.hypot(p.x - x, p.y - y) < 200)) continue;
+    pups.push({ x, y, type: types[(Math.random() * types.length) | 0], born: T });
+    return;
+  }
+}
+function kill(s, shooter) {
+  s.alive = false; s.thrust = false;
+  explode(s.x, s.y, s.col);
+  shake = 1; sfx.boom();
+  if (state === 'roundEnd') {        // both died in the same moment -> no point
+    const other = ships[1 - s.id];
+    if (other.lastPoint) { other.score--; other.lastPoint = false; }
+    banner = { big: 'UNENTSCHIEDEN', small: 'Kein Punkt in dieser Runde', t: 1.8 };
+    return;
+  }
+  const winner = ships[1 - s.id];
+  ships.forEach(o => o.lastPoint = false);
+  winner.score++; winner.lastPoint = true; lastWinner = winner.id;
+  const self = shooter === s.id;
+  banner = { big: `PUNKT FÜR ${names()[winner.id]}`, small: self ? 'Vom eigenen Abpraller erwischt!' : `${ships[0].score} : ${ships[1].score}`, t: 1.9, col: winner.col.main };
+  state = 'roundEnd'; timer = 2.2;
+}
+function matchOver() {
+  state = 'over'; sfx.win();
+  const w = ships[0].score >= WIN_SCORE ? 0 : 1, n = names();
+  const title = mode === 'cpu' ? (w === 0 ? 'SIEG!' : 'NIEDERLAGE') : `${n[w]} GEWINNT`;
+  showOverlay(`
+    <h1><span class="${w ? 'b' : 'a'}">${title}</span></h1>
+    <div class="stats"><div class="box"><span class="p1">${n[0]}</span><b>${ships[0].score}</b></div><div class="box"><span class="p2">${n[1]}</span><b>${ships[1].score}</b></div><div class="box">RUNDEN<b>${round}</b></div></div>
+    <p class="sub">${mode === 'cpu' && w === 1 ? 'Tipp: Abpraller über die Wände treffen auch hinter Deckung.' : 'Revanche?'}</p>
+    <p class="hint"><kbd>Enter</kbd> Revanche · <kbd>Esc</kbd> Menü</p>`);
+}
+function spark(x, y, col, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, sp = rnd(60, 260);
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.15, 0.4), max: 0.4, col, size: rnd(1.2, 2.6) });
+  }
+}
+function explode(x, y, col) {
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * TAU, sp = rnd(40, 480);
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.4, 1.2), max: 1.2, col: Math.random() < 0.5 ? col.main : col.light, size: rnd(1.5, 4) });
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = Math.random() * TAU, sp = rnd(80, 220);
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.8, 1.5), max: 1.5, col: '#ffffff', size: 2, shard: true, rot: Math.random() * TAU });
+  }
+  particles.push({ x, y, vx: 0, vy: 0, life: 0.5, max: 0.5, col: col.main, ring: true });
+}
+function updateFx(dt) {
+  shake = Math.max(0, shake - dt * 2.2);
+  for (const p of particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 2.5; }
+  particles = particles.filter(p => p.life > 0);
+  if (particles.length > 1500) particles.splice(0, particles.length - 1500);
+  for (const s of ships) {
+    if (s.alive) { s.trail.push([s.x, s.y]); if (s.trail.length > 18) s.trail.shift(); }
+    if (s.snd && AC) s.snd.gain.setTargetAtTime(s.alive && s.thrust && state === 'play' ? 0.06 : 0, AC.currentTime, 0.04);
+  }
+  if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+}
+
+// =====================================================================
+//  Rendering
+// =====================================================================
+let SC = 1, bgC = null;
+const glowCache = {};
+function glow(rgb) {
+  if (glowCache[rgb]) return glowCache[rgb];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, `rgba(${rgb},0.9)`); gr.addColorStop(0.3, `rgba(${rgb},0.35)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return glowCache[rgb] = c;
+}
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.max(320, Math.round(r.width * dpr)); cv.height = Math.max(180, Math.round(r.height * dpr));
+  SC = cv.width / WW;
+  buildBackground();
+}
+function buildBackground() {
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const g = c.getContext('2d'); g.scale(SC, SC);
+  g.fillStyle = '#04070e'; g.fillRect(0, 0, WW, WH);
+  // floor
+  const fl = g.createRadialGradient(CX, CY, 50, CX, CY, 900);
+  fl.addColorStop(0, '#0c1424'); fl.addColorStop(1, '#060a13');
+  g.fillStyle = fl; g.fillRect(AR.x0, AR.y0, AR.x1 - AR.x0, AR.y1 - AR.y0);
+  // grid
+  g.strokeStyle = 'rgba(148,163,184,0.06)'; g.lineWidth = 1;
+  for (let x = AR.x0; x <= AR.x1; x += 40) { g.beginPath(); g.moveTo(x, AR.y0); g.lineTo(x, AR.y1); g.stroke(); }
+  for (let y = AR.y0; y <= AR.y1; y += 40) { g.beginPath(); g.moveTo(AR.x0, y); g.lineTo(AR.x1, y); g.stroke(); }
+  // team halves tint
+  const lt = g.createLinearGradient(AR.x0, 0, AR.x1, 0);
+  lt.addColorStop(0, 'rgba(0,212,170,0.06)'); lt.addColorStop(0.35, 'rgba(0,212,170,0)'); lt.addColorStop(0.65, 'rgba(245,158,11,0)'); lt.addColorStop(1, 'rgba(245,158,11,0.06)');
+  g.fillStyle = lt; g.fillRect(AR.x0, AR.y0, AR.x1 - AR.x0, AR.y1 - AR.y0);
+  // center mark
+  g.strokeStyle = 'rgba(148,163,184,0.1)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(CX, CY, 120, 0, TAU); g.stroke();
+  g.setLineDash([8, 10]); g.beginPath(); g.moveTo(CX, AR.y0); g.lineTo(CX, AR.y1); g.stroke(); g.setLineDash([]);
+  // border
+  g.shadowColor = '#8b5cf6'; g.shadowBlur = 18;
+  g.strokeStyle = 'rgba(139,92,246,0.85)'; g.lineWidth = 3;
+  g.strokeRect(AR.x0, AR.y0, AR.x1 - AR.x0, AR.y1 - AR.y0);
+  // obstacles
+  for (const r of arena.rects) {
+    g.shadowBlur = 22; g.shadowColor = '#8b5cf6';
+    g.fillStyle = '#120d24'; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 8); g.fill();
+    g.strokeStyle = 'rgba(167,139,250,0.95)'; g.lineWidth = 2.5; g.stroke();
+    g.shadowBlur = 0;
+    const ig = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+    ig.addColorStop(0, 'rgba(167,139,250,0.18)'); ig.addColorStop(1, 'rgba(167,139,250,0.02)');
+    g.fillStyle = ig; g.beginPath(); g.roundRect(r.x + 5, r.y + 5, r.w - 10, r.h - 10, 5); g.fill();
+    g.strokeStyle = 'rgba(167,139,250,0.25)'; g.lineWidth = 1;
+    for (let k = -r.h; k < r.w; k += 14) {   // hatching
+      g.save(); g.beginPath(); g.rect(r.x + 5, r.y + 5, r.w - 10, r.h - 10); g.clip();
+      g.beginPath(); g.moveTo(r.x + k, r.y + r.h); g.lineTo(r.x + k + r.h, r.y); g.stroke(); g.restore();
+    }
+  }
+  g.shadowBlur = 0;
+  // top bar
+  g.fillStyle = 'rgba(4,6,12,0.95)'; g.fillRect(0, 0, WW, AR.y0 - 8);
+  bgC = c;
+}
+function drawShip(g, s) {
+  const blink = s.inv > 0 && state === 'play' && Math.floor(T * 14) % 2 === 0;
+  // trail
+  if (s.trail.length > 1) {
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 1; i < s.trail.length; i++) {
+      const p = i / s.trail.length;
+      g.strokeStyle = `rgba(${s.col.rgb},${p * 0.35})`; g.lineWidth = p * 6;
+      g.beginPath(); g.moveTo(s.trail[i - 1][0], s.trail[i - 1][1]); g.lineTo(s.trail[i][0], s.trail[i][1]); g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+  if (!s.alive) return;
+  g.globalCompositeOperation = 'lighter';
+  g.drawImage(glow(s.col.rgb), s.x - 50, s.y - 50, 100, 100);
+  g.globalCompositeOperation = 'source-over';
+  if (blink) return;
+  g.save(); g.translate(s.x, s.y); g.rotate(s.a);
+  if (s.thrust) {
+    const f = rnd(0.7, 1.15);
+    const fg = g.createLinearGradient(-10, 0, -10 - 26 * f, 0);
+    fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.3, s.col.light); fg.addColorStop(1, `rgba(${s.col.rgb},0)`);
+    g.fillStyle = fg; g.beginPath(); g.moveTo(-9, -6); g.lineTo(-10 - 26 * f, 0); g.lineTo(-9, 6); g.closePath(); g.fill();
+  }
+  g.fillStyle = '#0b1220'; g.strokeStyle = s.col.main; g.lineWidth = 2.5; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(22, 0); g.lineTo(-13, -15); g.lineTo(-7, 0); g.lineTo(-13, 15); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = s.col.light; g.beginPath(); g.moveTo(12, 0); g.lineTo(0, -5); g.lineTo(0, 5); g.closePath(); g.fill();
+  // weapon pods for triple shot
+  if (s.pw.triple > 0) { g.fillStyle = PUPS.triple.color; g.fillRect(2, -13, 9, 3); g.fillRect(2, 10, 9, 3); }
+  g.restore();
+  if (s.shield) {
+    g.strokeStyle = `rgba(96,165,250,${0.55 + 0.25 * Math.sin(T * 8)})`; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(s.x, s.y, SHIP_R + 9, 0, TAU); g.stroke();
+    g.fillStyle = 'rgba(96,165,250,0.08)'; g.fill();
+  }
+  // active power-up orbiters
+  const act = ['triple', 'rapid', 'bounce'].filter(k => s.pw[k] > 0);
+  act.forEach((k, i) => {
+    const a = T * 3 + i * TAU / act.length, fade = s.pw[k] < 2 ? (Math.floor(T * 8) % 2 ? 0.3 : 1) : 1;
+    g.globalAlpha = fade; g.fillStyle = PUPS[k].color;
+    g.beginPath(); g.arc(s.x + Math.cos(a) * 30, s.y + Math.sin(a) * 30, 3.5, 0, TAU); g.fill();
+    g.globalAlpha = 1;
+  });
+}
+function hexPath(g, x, y, r, rot) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = rot + i * TAU / 6; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); }
+function render() {
+  const g = ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(bgC, 0, 0);
+  const sx = shake ? rnd(-1, 1) * shake * 9 : 0, sy = shake ? rnd(-1, 1) * shake * 9 : 0;
+  g.setTransform(SC, 0, 0, SC, sx * SC, sy * SC);
+  // spawn markers
+  for (const s of ships) {
+    const x = s.id ? AR.x1 - 130 : AR.x0 + 130;
+    g.strokeStyle = `rgba(${s.col.rgb},0.18)`; g.lineWidth = 2; g.setLineDash([5, 6]);
+    g.beginPath(); g.arc(x, CY, 34, 0, TAU); g.stroke(); g.setLineDash([]);
+  }
+  // power-ups
+  for (const p of pups) {
+    const P = PUPS[p.type], pulse = 1 + 0.08 * Math.sin(T * 5), age = Math.min(1, (T - p.born) * 3);
+    g.globalCompositeOperation = 'lighter';
+    const rgb = hexToRgb(P.color);
+    g.drawImage(glow(rgb), p.x - 40, p.y - 40, 80, 80);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(8,12,22,0.9)'; g.strokeStyle = P.color; g.lineWidth = 2.5;
+    hexPath(g, p.x, p.y, 17 * pulse * age, T * 1.2); g.fill(); g.stroke();
+    g.fillStyle = P.color; g.font = '800 17px Segoe UI, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(P.label, p.x, p.y + 1);
+  }
+  // bullets
+  g.globalCompositeOperation = 'lighter';
+  for (const b of bullets) {
+    g.drawImage(glow(b.col.rgb), b.x - 16, b.y - 16, 32, 32);
+    const sp = Math.hypot(b.vx, b.vy);
+    g.strokeStyle = b.col.light; g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(b.x - b.vx / sp * 12, b.y - b.vy / sp * 12); g.lineTo(b.x, b.y); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x, b.y, 2.6, 0, TAU); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  for (const s of ships) drawShip(g, s);
+  // particles
+  g.globalCompositeOperation = 'lighter';
+  for (const p of particles) {
+    const al = Math.min(1, p.life / p.max * 1.6);
+    if (p.ring) {
+      const r = (1 - p.life / p.max) * 140;
+      g.strokeStyle = `rgba(255,255,255,${al * 0.6})`; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.stroke();
+      continue;
+    }
+    g.globalAlpha = al; g.fillStyle = p.col;
+    if (p.shard) { g.save(); g.translate(p.x, p.y); g.rotate(p.rot + p.life * 6); g.fillRect(-5, -1, 10, 2); g.restore(); }
+    else { g.beginPath(); g.arc(p.x, p.y, p.size, 0, TAU); g.fill(); }
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  drawHud(g);
+}
+const rgbCache = {};
+function hexToRgb(h) { return rgbCache[h] || (rgbCache[h] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',')); }
+function drawHud(g) {
+  g.setTransform(SC, 0, 0, SC, 0, 0);
+  if (state === 'menu') return;
+  const n = names();
+  g.textBaseline = 'middle';
+  for (const s of ships) {
+    const left = s.id === 0, x = left ? 40 : WW - 40;
+    g.textAlign = left ? 'left' : 'right';
+    g.font = '800 24px Segoe UI, system-ui, sans-serif'; g.fillStyle = s.col.main;
+    g.fillText(n[s.id], x, 33);
+    const w = g.measureText(n[s.id]).width;
+    for (let i = 0; i < WIN_SCORE; i++) {
+      const px = left ? x + w + 26 + i * 26 : x - w - 26 - i * 26;
+      g.fillStyle = i < s.score ? s.col.main : 'rgba(148,163,184,0.18)';
+      hexPath(g, px, 33, 9, Math.PI / 6); g.fill();
+    }
+    // power-up chips
+    const chips = [];
+    if (s.shield) chips.push(['shield', null]);
+    for (const k of ['triple', 'rapid', 'bounce']) if (s.pw[k] > 0) chips.push([k, s.pw[k]]);
+    chips.forEach(([k, t], i) => {
+      const px = left ? x + w + 26 + WIN_SCORE * 26 + 20 + i * 34 : x - w - 26 - WIN_SCORE * 26 - 20 - i * 34;
+      g.fillStyle = PUPS[k].color; g.beginPath(); g.arc(px, 33, 12, 0, TAU); g.fill();
+      if (t != null) { g.strokeStyle = '#04070e'; g.lineWidth = 3; g.beginPath(); g.arc(px, 33, 12, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - t / PUP_TIME), false); g.stroke(); }
+      g.fillStyle = '#05080f'; g.font = '800 13px Segoe UI, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(PUPS[k].label, px, 34);
+      g.textAlign = left ? 'left' : 'right';
+    });
+  }
+  g.textAlign = 'center'; g.font = '600 15px Segoe UI, system-ui, sans-serif'; g.fillStyle = '#94a3b8';
+  g.fillText(`RUNDE ${round} · ${arena.name.toUpperCase()} · ERSTER BIS ${WIN_SCORE}`, WW / 2, 33);
+  // banner
+  if (banner && state !== 'over') {
+    const a = Math.min(1, banner.t * 3);
+    g.globalAlpha = a;
+    const y = banner.minor ? 150 : CY - 30;
+    g.font = `900 ${banner.minor ? 34 : 72}px Segoe UI, system-ui, sans-serif`;
+    g.shadowColor = banner.col || '#00d4aa'; g.shadowBlur = 30; g.fillStyle = '#ffffff';
+    g.fillText(banner.big, WW / 2, y);
+    g.shadowBlur = 0;
+    if (banner.small) { g.font = `600 ${banner.minor ? 17 : 22}px Segoe UI, system-ui, sans-serif`; g.fillStyle = '#cbd5e1'; g.fillText(banner.small, WW / 2, y + (banner.minor ? 32 : 58)); }
+    if (state === 'intro') {
+      const c = Math.ceil(timer / 0.6);
+      g.font = '800 30px Segoe UI, system-ui, sans-serif'; g.fillStyle = '#94a3b8'; g.fillText(String(c), WW / 2, y + 108);
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+// =====================================================================
+//  Menu, overlays & input
+// =====================================================================
+const overlay = document.getElementById('overlay');
+function showOverlay(html) { overlay.innerHTML = html; overlay.classList.remove('hidden'); }
+function hideOverlay() { overlay.classList.add('hidden'); }
+function showMenu() {
+  state = 'menu';
+  ships.forEach(s => { resetShip(s); s.alive = false; });
+  bullets = []; pups = [];
+  showOverlay(`
+    <h1><span class="a">DUEL</span> <span class="b">ARENA</span></h1>
+    <p class="sub">Zwei Schiffe, eine Arena. Triff deinen Gegner – direkt oder über die Bande. Wer zuerst ${WIN_SCORE} Runden holt, gewinnt.</p>
+    <div class="modes">
+      <button class="mode" data-m="pvp"><b>2 Spieler</b><span>Zu zweit an einer Tastatur – Teal gegen Orange.</span></button>
+      <button class="mode" data-m="cpu"><b>Gegen CPU</b><span>Du steuerst Teal mit WASD, der Computer fliegt Orange.</span></button>
+    </div>
+    <div class="ctrl">
+      <div><h3 class="p1">TEAL</h3><div><kbd>W</kbd> Schub · <kbd>A</kbd><kbd>D</kbd> Drehen</div><div><kbd>S</kbd> oder <kbd>Space</kbd> Feuer</div></div>
+      <div><h3 class="p2">ORANGE</h3><div><kbd>↑</kbd> Schub · <kbd>←</kbd><kbd>→</kbd> Drehen</div><div><kbd>↓</kbd> oder <kbd>Enter</kbd> Feuer</div></div>
+    </div>
+    <div class="pups">${Object.values(PUPS).map(p => `<span><i style="background:${p.color}">${p.label}</i>${p.name}</span>`).join('')}</div>
+    <p class="hint"><kbd>←</kbd><kbd>→</kbd> Modus wählen · <kbd>Enter</kbd> Start · <kbd>Esc</kbd> Pause im Spiel</p>`);
+  overlay.querySelectorAll('.mode').forEach((b, i) => {
+    b.addEventListener('click', () => startMatch(b.dataset.m));
+    b.addEventListener('mouseenter', () => { menuSel = i; markMenu(); });
+  });
+  markMenu();
+}
+function markMenu() { overlay.querySelectorAll('.mode').forEach((b, i) => b.classList.toggle('sel', i === menuSel)); }
+function togglePause() {
+  if (state === 'pause') { state = pausedFrom; hideOverlay(); return; }
+  if (!['intro', 'play', 'roundEnd'].includes(state)) return;
+  pausedFrom = state; state = 'pause';
+  showOverlay(`<h1>PAUSE</h1><p class="hint"><kbd>Esc</kbd> weiter · <kbd>Q</kbd> zum Menü</p>`);
+}
+const GAME_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'];
+addEventListener('keydown', e => {
+  if (GAME_KEYS.includes(e.code)) e.preventDefault();
+  initAudio();
+  keys.add(e.code);
+  if (e.repeat) return;
+  if (state === 'menu') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { menuSel = 0; markMenu(); }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') { menuSel = 1; markMenu(); }
+    if (e.code === 'Digit1') startMatch('pvp');
+    if (e.code === 'Digit2') startMatch('cpu');
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') startMatch(menuSel ? 'cpu' : 'pvp');
+    return;
+  }
+  if (state === 'over') {
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') startMatch(mode);
+    if (e.code === 'Escape') showMenu();
+    return;
+  }
+  if (state === 'pause') { if (e.code === 'Escape' || e.code === 'KeyP') togglePause(); else if (e.code === 'KeyQ') showMenu(); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+addEventListener('resize', resize);
+overlay.addEventListener('click', e => {
+  if (e.target.closest('.mode')) return;
+  if (state === 'over') startMatch(mode);
+  else if (state === 'pause') togglePause();
+});
+
+// =====================================================================
+//  Main loop
+// =====================================================================
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (state !== 'pause' && state !== 'menu' && state !== 'over') {
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 30) { update(STEP); acc -= STEP; n++; }
+  } else acc = 0;
+  if (state !== 'pause') updateFx(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+ships.forEach(resetShip);
+resize(); buildNav();
+showMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

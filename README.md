@@ -98,6 +98,20 @@ Ein Tower-Defense-Spiel im Neon-Look: Verteidige deinen Datenkern gegen zehn Wel
 
 ---
 
+### ⚔️ Duel Arena
+
+Ein Neon-Raumschiff-Duell für zwei Spieler an einer Tastatur – oder gegen den Computer.
+
+**Features:**
+- 2-Spieler-Modus (WASD gegen Pfeiltasten) und Modus gegen eine CPU
+- Schüsse prallen von Wänden ab – Treffer um die Ecke sind möglich
+- Drei wechselnde Arenen und vier Power-ups (Schild, Dreifach, Dauerfeuer, Abpraller)
+- Wer zuerst 5 Runden gewinnt, holt das Match
+
+▶️ **[Jetzt spielen](https://itstud-io.github.io/games/duel-arena.html)**
+
+---
+
 ## Technologie
 
 - **Pure HTML/CSS/JavaScript** — keine externen Abhängigkeiten
@@ -230,6 +244,20 @@ A neon tower defense game: protect your data core against ten waves of hostile d
 - Mouse or keyboard controls (arrow keys, 1–3, Enter, Space)
 
 ▶️ **[Play now](https://itstud-io.github.io/games/grid-defense.html)**
+
+---
+
+### ⚔️ Duel Arena
+
+A neon spaceship duel for two players on one keyboard – or against the computer.
+
+**Features:**
+- 2-player mode (WASD vs. arrow keys) and a mode against a CPU opponent
+- Shots ricochet off walls – hit your opponent around corners
+- Three rotating arenas and four power-ups (shield, triple shot, rapid fire, ricochet)
+- First to win 5 rounds takes the match
+
+▶️ **[Play now](https://itstud-io.github.io/games/duel-arena.html)**
 
 ---
 
