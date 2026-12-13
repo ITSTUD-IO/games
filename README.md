@@ -41,6 +41,20 @@ Ein Action-Adventure durch mysteriöse Dungeon-Räume.
 
 ---
 
+### 🏁 Dust Runner
+
+Ein Gleiter-Rennspiel durch Wüste, Canyons und Kristallfelder.
+
+**Features:**
+- Pseudo-3D-Strecke mit Kurven, Hügeln und Sonnenuntergang
+- Drei Runden gegen fünf Gegner mit Positionsanzeige und Rundenzeiten
+- Zeitlich begrenzter Turbo mit Effekten
+- Tastatursteuerung (↑ beschleunigen, ↓ bremsen, ← → lenken, Leertaste Turbo)
+
+▶️ **[Jetzt spielen](https://itstud-io.github.io/games/dust-runner.html)**
+
+---
+
 ## Technologie
 
 - **Pure HTML/CSS/JavaScript** — keine externen Abhängigkeiten
@@ -116,6 +130,20 @@ An action-adventure through mysterious dungeon rooms.
 - Keyboard controls (WASD or arrow keys)
 
 ▶️ **[Play now](https://itstud-io.github.io/games/dungeon-explorer.html)**
+
+---
+
+### 🏁 Dust Runner
+
+A hover-glider racing game through deserts, canyons and crystal fields.
+
+**Features:**
+- Pseudo-3D track with curves, hills and a sunset sky
+- Three laps against five opponents with position display and lap times
+- Time-limited turbo boost with effects
+- Keyboard controls (↑ accelerate, ↓ brake, ← → steer, Space turbo)
+
+▶️ **[Play now](https://itstud-io.github.io/games/dust-runner.html)**
 
 ---
 
