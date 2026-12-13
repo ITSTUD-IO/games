@@ -70,6 +70,20 @@ Ein Gleiter-Rennspiel durch Wüste, Canyons und Kristallfelder.
 
 ---
 
+### 🪐 Orbit Courier
+
+Ein Physik-Puzzle: Bring deine Frachtkapsel nur mit Winkel, Kraft und Schwerkraft zur Raumstation.
+
+**Features:**
+- 15 Level mit Planeten, Monden, Schwarzen Löchern, Pulsaren und Wurmlöchern
+- Flugbahn-Vorschau und Geisterbahn des letzten Versuchs
+- Drei Datenkerne pro Level als Sterne-Wertung, Fortschritt wird gespeichert
+- Steuerung per Tastatur (← → Winkel, ↑ ↓ Kraft, Leertaste Start) oder Maus
+
+▶️ **[Jetzt spielen](https://itstud-io.github.io/games/orbit-courier.html)**
+
+---
+
 ## Technologie
 
 - **Pure HTML/CSS/JavaScript** — keine externen Abhängigkeiten
@@ -174,6 +188,20 @@ A hover-glider racing game through deserts, canyons and crystal fields.
 - Keyboard controls (↑ accelerate, ↓ brake, ← → steer, Space turbo)
 
 ▶️ **[Play now](https://itstud-io.github.io/games/dust-runner.html)**
+
+---
+
+### 🪐 Orbit Courier
+
+A physics puzzle: deliver your cargo capsule to the space station using nothing but angle, power and gravity.
+
+**Features:**
+- 15 levels with planets, moons, black holes, pulsars and wormholes
+- Trajectory preview and a ghost path of your last attempt
+- Three data cores per level as a star rating, progress is saved
+- Keyboard (← → angle, ↑ ↓ power, Space launch) or mouse controls
+
+▶️ **[Play now](https://itstud-io.github.io/games/orbit-courier.html)**
 
 ---
 
