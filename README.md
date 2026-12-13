@@ -10,18 +10,18 @@ Eine Sammlung von Browser-Spielen im it-stud.io Design — keine Installation n�
 
 ## Spiele
 
-### 🧱 Tetris
+### 🧱 Blockfall
 
 Der Arcade-Klassiker im modernen Dark-Mode-Design.
 
 **Features:**
-- Klassisches Tetris-Gameplay
+- Klassisches Fallende-Blöcke-Gameplay: Reihen füllen und abräumen
 - Vorschau des nächsten Steins
 - Score, Level & Linien-Tracking
 - Tastatursteuerung (← → ↓ für Bewegung, ↑ für Rotation)
 - Responsive Design
 
-▶️ **[Jetzt spielen](https://itstud-io.github.io/games/tetris.html)**
+▶️ **[Jetzt spielen](https://itstud-io.github.io/games/blockfall.html)**
 
 ---
 
@@ -128,7 +128,7 @@ Ein Neon-Raumschiff-Duell für zwei Spieler an einer Tastatur – oder gegen den
 git clone git@github.com:ITSTUD-IO/games.git
 
 # Spiel im Browser öffnen
-open games/tetris.html
+open games/blockfall.html
 # oder
 open games/dungeon-explorer.html
 ```
@@ -159,18 +159,18 @@ A collection of browser games in it-stud.io design — no installation required,
 
 ## Games
 
-### 🧱 Tetris
+### 🧱 Blockfall
 
 The arcade classic in modern dark-mode design.
 
 **Features:**
-- Classic Tetris gameplay
+- Classic falling-block gameplay: fill and clear rows
 - Next piece preview
 - Score, level & lines tracking
 - Keyboard controls (← → ↓ for movement, ↑ for rotation)
 - Responsive design
 
-▶️ **[Play now](https://itstud-io.github.io/games/tetris.html)**
+▶️ **[Play now](https://itstud-io.github.io/games/blockfall.html)**
 
 ---
 
@@ -277,7 +277,7 @@ A neon spaceship duel for two players on one keyboard – or against the compute
 git clone git@github.com:ITSTUD-IO/games.git
 
 # Open game in browser
-open games/tetris.html
+open games/blockfall.html
 # or
 open games/dungeon-explorer.html
 ```
