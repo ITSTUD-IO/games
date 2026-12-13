@@ -41,6 +41,21 @@ Ein Action-Adventure durch mysteriöse Dungeon-Räume.
 
 ---
 
+### 🔫 Maze Breach
+
+Ein 3D-Ego-Shooter im Retro-Stil durch ein von Wächter-Drohnen überranntes Labyrinth.
+
+**Features:**
+- Raycasting-3D-Grafik mit farbiger Beleuchtung, Schatten und Nebel
+- Ein festes Labyrinth-Level mit Räumen, Säulenhalle und Ausgangsportal
+- Drohnen, die dich verfolgen und zurückschießen
+- Minimap, die sich beim Erkunden aufdeckt
+- Tastatursteuerung (↑ ↓ bewegen, ← → drehen, Leertaste schießen, A/D seitwärts)
+
+▶️ **[Jetzt spielen](https://itstud-io.github.io/games/maze-breach.html)**
+
+---
+
 ## Technologie
 
 - **Pure HTML/CSS/JavaScript** — keine externen Abhängigkeiten
@@ -116,6 +131,21 @@ An action-adventure through mysterious dungeon rooms.
 - Keyboard controls (WASD or arrow keys)
 
 ▶️ **[Play now](https://itstud-io.github.io/games/dungeon-explorer.html)**
+
+---
+
+### 🔫 Maze Breach
+
+A retro-style 3D first-person shooter through a maze overrun by sentinel drones.
+
+**Features:**
+- Raycast 3D graphics with colored lighting, shadows and fog
+- One fixed maze level with rooms, a pillar hall and an exit portal
+- Drones that hunt you down and shoot back
+- Minimap that reveals itself as you explore
+- Keyboard controls (↑ ↓ move, ← → turn, Space shoot, A/D strafe)
+
+▶️ **[Play now](https://itstud-io.github.io/games/maze-breach.html)**
 
 ---
 
